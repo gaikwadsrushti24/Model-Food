@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>🍎 Fruit & Veggie Classifier</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: linear-gradient(135deg, #e8f5e9, #f0fdf4);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .card {
+      background: white;
+      border-radius: 24px;
+      padding: 36px;
+      max-width: 480px;
+      width: 100%;
+      box-shadow: 0 8px 40px rgba(0,0,0,0.10);
+    }
+
+    h1 {
+      text-align: center;
+      font-size: 24px;
+      color: #166534;
+      margin-bottom: 4px;
+    }
+
+    .subtitle {
+      text-align: center;
+      color: #6b7280;
+      font-size: 13px;
+      margin-bottom: 28px;
+    }
+
+    /* Server URL input */
+    .server-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+    .server-row input {
+      flex: 1;
+      padding: 10px 14px;
+      border: 1.5px solid #d1fae5;
+      border-radius: 10px;
+      font-size: 14px;
+      outline: none;
+      color: #374151;
+      transition: border 0.2s;
+    }
+    .server-row input:focus { border-color: #16a34a; }
+    .ping-btn {
+      padding: 10px 16px;
+      background: #16a34a;
+      color: white;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      transition: background 0.2s;
+    }
+    .ping-btn:hover { background: #15803d; }
+
+    .status-badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 99px;
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 20px;
+    }
+    .status-badge.ok      { background: #dcfce7; color: #166534; }
+    .status-badge.error   { background: #fee2e2; color: #991b1b; }
+    .status-badge.waiting { background: #fef9c3; color: #854d0e; }
+
+    /* Drop zone */
+    .dropzone {
+      border: 2.5px dashed #86efac;
+      border-radius: 16px;
+      padding: 32px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: background 0.2s, border-color 0.2s;
+      margin-bottom: 16px;
+      background: #f0fdf4;
+    }
+    .dropzone:hover, .dropzone.dragover {
+      background: #dcfce7;
+      border-color: #16a34a;
+    }
+    .dropzone .icon { font-size: 40px; margin-bottom: 8px; }
+    .dropzone p { color: #4b7c5e; font-size: 14px; }
+    .dropzone input { display: none; }
+
+    /* Preview */
+    #preview {
+      display: none;
+      width: 100%;
+      max-height: 260px;
+      object-fit: contain;
+      border-radius: 14px;
+      margin-bottom: 16px;
+      border: 1.5px solid #d1fae5;
+    }
+
+    /* Classify button */
+    #classifyBtn {
+      display: none;
+      width: 100%;
+      padding: 14px;
+      background: #0284c7;
+      color: white;
+      border: none;
+      border-radius: 12px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-bottom: 20px;
+      transition: background 0.2s;
+    }
+    #classifyBtn:hover { background: #0369a1; }
+    #classifyBtn:disabled { background: #93c5fd; cursor: not-allowed; }
+
+    /* Loader */
+    .loader {
+      display: none;
+      text-align: center;
+      color: #6b7280;
+      font-size: 14px;
+      margin-bottom: 16px;
+    }
+    .spinner {
+      display: inline-block;
+      width: 22px; height: 22px;
+      border: 3px solid #d1fae5;
+      border-top-color: #16a34a;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      vertical-align: middle;
+      margin-right: 8px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Result card */
+    #resultCard {
+      display: none;
+      background: #f0fdf4;
+      border-radius: 16px;
+      padding: 20px;
+      border: 1.5px solid #bbf7d0;
+    }
+
+    .top-result {
+      text-align: center;
+      font-size: 28px;
+      font-weight: 700;
+      color: #166534;
+      text-transform: capitalize;
+      margin-bottom: 4px;
+    }
+    .top-conf {
+      text-align: center;
+      color: #6b7280;
+      font-size: 13px;
+      margin-bottom: 18px;
+    }
+    .top3-title {
+      font-weight: 600;
+      color: #374151;
+      font-size: 13px;
+      margin-bottom: 10px;
+    }
+
+    /* Bar rows */
+    .bar-row {
+      display: flex;
+      align-items: center;
+      margin-bottom: 10px;
+      gap: 8px;
+    }
+    .bar-label {
+      width: 120px;
+      font-size: 13px;
+      text-transform: capitalize;
+      color: #374151;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .bar-bg {
+      flex: 1;
+      background: #e5e7eb;
+      border-radius: 99px;
+      height: 12px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #16a34a, #4ade80);
+      border-radius: 99px;
+      transition: width 0.6s ease;
+    }
+    .bar-pct {
+      width: 42px;
+      font-size: 12px;
+      color: #6b7280;
+      text-align: right;
+    }
+
+    /* Error */
+    #errorMsg {
+      display: none;
+      background: #fee2e2;
+      color: #991b1b;
+      border-radius: 10px;
+      padding: 12px 16px;
+      font-size: 13px;
+      margin-bottom: 12px;
+    }
+  </style>
+</head>
+<body>
+<div class="card">
+  <h1>🍎 Fruit & Veggie Classifier</h1>
+  <p class="subtitle">MobileNetV2 · 12 classes · Local Flask API</p>
+
+  <!-- Server URL -->
+  <div class="server-row">
+    <input type="text" id="serverUrl" value="http://localhost:5000" placeholder="http://localhost:5000" />
+    <button class="ping-btn" onclick="pingServer()">Ping</button>
+  </div>
+  <div>
+    <span class="status-badge waiting" id="statusBadge">⏳ Not checked</span>
+  </div>
+
+  <!-- Drop zone -->
+  <div class="dropzone" id="dropzone" onclick="document.getElementById('fileInput').click()">
+    <div class="icon">📂</div>
+    <p>Click to select an image<br/><small>or drag & drop here</small></p>
+    <input type="file" id="fileInput" accept="image/*" onchange="handleFile(this.files[0])"/>
+  </div>
+
+  <img id="preview" alt="Preview"/>
+
+  <div id="errorMsg"></div>
+
+  <div class="loader" id="loader">
+    <span class="spinner"></span> Classifying...
+  </div>
+
+  <button id="classifyBtn" onclick="classify()">🔍 Classify Image</button>
+
+  <div id="resultCard">
+    <div class="top-result" id="topResult"></div>
+    <div class="top-conf"   id="topConf"></div>
+    <div class="top3-title">Top 3 Predictions:</div>
+    <div id="top3Bars"></div>
+  </div>
+</div>
+
+<script>
+  const EMOJI = {
+    mango:'🥭', pomegranate:'🍎', banana:'🍌', guava:'🍏',
+    pineapple:'🍍', watermelon:'🍉', tomato:'🍅', carrot:'🥕',
+    potato:'🥔', pepper:'🫑', onion:'🧅', eggplant:'🍆'
+  };
+
+  let selectedFile = null;
+
+  // Drag & drop
+  const dz = document.getElementById('dropzone');
+  dz.addEventListener('dragover',  e => { e.preventDefault(); dz.classList.add('dragover'); });
+  dz.addEventListener('dragleave', ()  => dz.classList.remove('dragover'));
+  dz.addEventListener('drop', e => {
+    e.preventDefault();
+    dz.classList.remove('dragover');
+    const f = e.dataTransfer.files[0];
+    if (f && f.type.startsWith('image/')) handleFile(f);
+  });
+
+  function handleFile(file) {
+    if (!file) return;
+    selectedFile = file;
+    const reader = new FileReader();
+    reader.onload = e => {
+      const preview = document.getElementById('preview');
+      preview.src = e.target.result;
+      preview.style.display = 'block';
+    };
+    reader.readAsDataURL(file);
+    document.getElementById('classifyBtn').style.display = 'block';
+    document.getElementById('resultCard').style.display  = 'none';
+    document.getElementById('errorMsg').style.display    = 'none';
+  }
+
+  async function pingServer() {
+    const url    = document.getElementById('serverUrl').value.trim();
+    const badge  = document.getElementById('statusBadge');
+    badge.className = 'status-badge waiting';
+    badge.textContent = '⏳ Checking...';
+    try {
+      const res  = await fetch(`${url}/health`);
+      const data = await res.json();
+      badge.className   = 'status-badge ok';
+      badge.textContent = `✅ Connected · ${data.labels.length} classes loaded`;
+    } catch {
+      badge.className   = 'status-badge error';
+      badge.textContent = '❌ Cannot reach server — is Flask running?';
+    }
+  }
+
+  async function classify() {
+    if (!selectedFile) return;
+
+    const url = document.getElementById('serverUrl').value.trim();
+    const btn = document.getElementById('classifyBtn');
+
+    document.getElementById('errorMsg').style.display   = 'none';
+    document.getElementById('resultCard').style.display = 'none';
+    document.getElementById('loader').style.display     = 'block';
+    btn.disabled = true;
+
+    try {
+      const formData = new FormData();
+      formData.append('image', selectedFile);
+
+      const res  = await fetch(`${url}/predict`, { method: 'POST', body: formData });
+      const data = await res.json();
+
+      showResult(data);
+    } catch (err) {
+      showError('Could not connect to Flask server. Make sure it\'s running at the URL above and try pinging first.');
+    } finally {
+      document.getElementById('loader').style.display = 'none';
+      btn.disabled = false;
+    }
+  }
+
+  function showResult(data) {
+    document.getElementById('topResult').textContent =
+      `${EMOJI[data.prediction] || '🌿'} ${data.prediction}`;
+    document.getElementById('topConf').textContent =
+      `${data.confidence}% confidence`;
+
+    const barsDiv = document.getElementById('top3Bars');
+    barsDiv.innerHTML = '';
+    data.top3.forEach(item => {
+      barsDiv.innerHTML += `
+        <div class="bar-row">
+          <div class="bar-label">${EMOJI[item.label] || '🌿'} ${item.label}</div>
+          <div class="bar-bg"><div class="bar-fill" style="width:${item.confidence}%"></div></div>
+          <div class="bar-pct">${item.confidence}%</div>
+        </div>`;
+    });
+
+    document.getElementById('resultCard').style.display = 'block';
+  }
+
+  function showError(msg) {
+    const el = document.getElementById('errorMsg');
+    el.textContent = '⚠️ ' + msg;
+    el.style.display = 'block';
+  }
+</script>
+</body>
+</html>

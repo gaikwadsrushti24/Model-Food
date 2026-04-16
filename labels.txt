@@ -1,0 +1,12 @@
+banana
+carrot
+eggplant
+guava
+mango
+onion
+pepper
+pineapple
+pomegranate
+potato
+tomato
+watermelon
